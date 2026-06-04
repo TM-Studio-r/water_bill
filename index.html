@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>محاسبه تقسیم قبض آب چند مرحله‌ای</title>
+<title>Water bill</title>
 
 <style>
 @font-face {
@@ -60,10 +60,8 @@ body {
 /* ورودی‌ها و چینش آن‌ها */
 .row-input {
     width: 100%;
-    display:grid;
-    grid-template-columns:1fr;
+    display: flex;
     gap: 10px;
-    place-items: center;
     justify-content: center;
     align-items: center;
 }
@@ -122,7 +120,7 @@ input[type="number"]:focus {
     font-size: 1.1rem;
     font-family: inherit;
     font-weight: bold;
-    width: 85%;
+    width: auto;
     max-width: 360px;
     cursor: pointer;
     transition: background-color 0.3s, color 0.3s;
@@ -199,8 +197,8 @@ input[type="number"]:focus {
 <div class="card">
   
   <div id="screen-1" class="screen">
+    <h2>لطفا تعداد واحد ها را تا 100 واحد وارد نمایید</h2>
     <div class="row-input">
-      <h2>لطفا تعداد واحد ها را تا 100 واحد وارد نمایید</h2>
       <input id="unit-count" type="number" min="2" max="100" placeholder="تعداد واحدها" />
     </div>
     <div class="msg" id="unit-msg"></div>
@@ -210,12 +208,12 @@ input[type="number"]:focus {
   <div id="screen-2" class="screen">
     <h2>تعداد نفرات هر واحد را وارد نمایید</h2>
     <div id="occupants" class="occupants" aria-live="polite"></div>
-    <button class="btn" id="save-btn">بعدی</button>
+    <button class="btn" id="save-btn">مرحله بعد</button>
   </div>
 
   <div id="screen-3" class="screen">
     <img id="intro-gif" src="109.gif" alt="لطفا منتظر بمانید..." style="width: 100%; max-width: 250px; border-radius: 12px;" />
-    <button class="btn" id="next-btn">ذخیره تنظیمات و ورود به برنامه</button>
+    <button class="btn" id="next-btn">ورود به برنامه</button>
   </div>
 
   <div id="screen-4" class="screen">
@@ -310,7 +308,7 @@ function generateFields(count){
   let tpl = '';
   
   // این حلقه جایگزین تمام if / else if های قبلی شد و تا 100 را می‌سازد
-  for(let t = 1; t <= count; t++) {پ
+  for(let t = 1; t <= count; t++) {
     tpl += `<input class="unit-field" type="number" id="u${t}" placeholder="واحد ${t}" min="0">`;
   }
 
