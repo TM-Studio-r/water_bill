@@ -3,11 +3,13 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width,initial-scale=1"/>
-<title>محاسبه تقسیم قبض</title>
-<link href="https://cdn.jsdelivr.net/gh/rastikerdar/vazirmatn@v33.0.0/Vazirmatn-font-face.css" rel="stylesheet" type="text/css" />
+<title>محاسبه تقسیم قبض آب چند مرحله‌ای</title>
 
 <style>
-/* انتقال بک‌گراند و فونت */
+@font-face {
+    font-family: 'Vazirmatn';
+    src: url('x.ttf') format('truetype');
+}
 body {
     margin: 0;
     padding: 0;
@@ -41,11 +43,27 @@ body {
     transition: all 0.4s ease;
 }
 
+/* استایل مدیریت صفحات متنی */
+.screen {
+    display: none;
+    width: 100%;
+    flex-direction: column;
+    align-items: center;
+    gap: 15px;
+}
+
+/* صفحه فعال نمایش داده می‌شود */
+.screen.active {
+    display: flex;
+}
+
 /* ورودی‌ها و چینش آن‌ها */
 .row-input {
     width: 100%;
-    display: flex;
+    display:grid;
+    grid-template-columns:1fr;
     gap: 10px;
+    place-items: center;
     justify-content: center;
     align-items: center;
 }
@@ -73,8 +91,8 @@ input[type="number"]:focus {
     box-shadow: 0 0 8px rgba(0, 122, 255, 0.3);
 }
 
-#unit-count { width: 100px; }
-#bill { width: 85%; max-width: 360px; } /* تنظیم سایز ورودی مبلغ برای تناسب بهتر */
+#unit-count { width: 150px; }
+#bill { width: 85%; max-width: 360px; } 
 
 /* لیست نفرات واحدها */
 .occupants {
@@ -114,7 +132,7 @@ input[type="number"]:focus {
     background-color: #005bb5;
 }
 
-/* دکمه ثانویه (بارگذاری تنظیمات) */
+/* دکمه ثانویه (بارگذاری تنظیمات و پاکسازی) */
 .secondary {
     background-color: transparent;
     color: #007aff;
@@ -123,6 +141,17 @@ input[type="number"]:focus {
 
 .secondary:hover {
     background-color: #007aff;
+    color: white;
+}
+
+/* دکمه حذف حافظه قرمز رنگ برای هشدار بصری بهتر */
+.danger {
+    background-color: transparent;
+    color: #d93025;
+    border: 2px solid #d93025;
+}
+.danger:hover {
+    background-color: #d93025;
     color: white;
 }
 
@@ -140,6 +169,17 @@ input[type="number"]:focus {
     white-space: pre-wrap;
     color: #1d1d1f;
     font-weight: 500;
+    box-sizing: border-box;
+}
+
+/* کادر نمایش خلاصه اطلاعات ذخیره شده */
+.info-box {
+    background: rgba(240, 240, 245, 0.8);
+    border-right: 4px solid #34c759;
+    font-size: 13px;
+    margin-bottom: 10px;
+    max-height: 150px;
+    overflow-y: auto;
 }
 
 /* پیام خطا */
@@ -150,257 +190,172 @@ input[type="number"]:focus {
 }
 
 /* اسکرول‌بار متناسب با تم روشن */
-.occupants::-webkit-scrollbar { height: 6px; width: 6px; }
-.occupants::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.2); border-radius: 10px; }
+.occupants::-webkit-scrollbar, .info-box::-webkit-scrollbar { height: 6px; width: 6px; }
+.occupants::-webkit-scrollbar-thumb, .info-box::-webkit-scrollbar-thumb { background: rgba(0, 0, 0, 0.2); border-radius: 10px; }
 </style>
 </head>
 <body>
 
 <div class="card">
-  <div class="row-input">
-    <input id="unit-count" type="number" min="2" max="20" placeholder="تعداد واحد (2-20)" />
+  
+  <div id="screen-1" class="screen">
+    <div class="row-input">
+      <h2>لطفا تعداد واحد ها را تا 100 واحد وارد نمایید</h2>
+      <input id="unit-count" type="number" min="2" max="100" placeholder="تعداد واحدها" />
+    </div>
+    <div class="msg" id="unit-msg"></div>
+    <button class="btn" id="make-btn">بعدی</button>
   </div>
-  <div class="msg" id="unit-msg"></div>
 
-  <button class="btn" id="make-btn">ساخت فیلدهای نفرات واحدها</button>
+  <div id="screen-2" class="screen">
+    <h2>تعداد نفرات هر واحد را وارد نمایید</h2>
+    <div id="occupants" class="occupants" aria-live="polite"></div>
+    <button class="btn" id="save-btn">بعدی</button>
+  </div>
 
-  <div id="occupants" class="occupants" aria-live="polite"></div>
+  <div id="screen-3" class="screen">
+    <img id="intro-gif" src="109.gif" alt="لطفا منتظر بمانید..." style="width: 100%; max-width: 250px; border-radius: 12px;" />
+    <button class="btn" id="next-btn">ذخیره تنظیمات و ورود به برنامه</button>
+  </div>
 
-  <button class="btn" id="save-btn">ذخیره تنظیمات در برنامه</button>
-  <button class="btn secondary" id="load-btn">بارگذاری تنظیمات ذخیره‌شده</button>
+  <div id="screen-4" class="screen">
+    <div id="saved-summary" class="result info-box" style="display: none;"></div>
+    
+    <input id="bill" type="number" placeholder="مبلغ کل قبض آب" />
+    <button class="btn" id="calc-btn">محاسبه سهم واحدها</button>
+    
+    <div id="result" class="result" style="display:none; max-height: 200px; overflow-y: auto;"></div>
+    
+    <button class="btn danger" id="clear-btn" style="margin-top: 10px;">پاک کردن حافظه و راه اندازی مجدد</button>
+  </div>
 
-  <input id="bill" type="number" placeholder="مبلغ کل قبض آب" />
-
-  <button class="btn" id="calc-btn">محاسبه سهم واحدها</button>
-
-  <div id="result" class="result" style="display:none"></div>
 </div>
 
 <script>
-/* ===== محدودیت طول ورودی تعداد واحد (دو رقم) ===== */
+// المان‌های کنترل صفحات
+const screens = {
+  1: document.getElementById('screen-1'),
+  2: document.getElementById('screen-2'),
+  3: document.getElementById('screen-3'),
+  4: document.getElementById('screen-4')
+};
+
+function changeScreen(screenNumber) {
+  Object.values(screens).forEach(screen => screen.classList.remove('active'));
+  screens[screenNumber].classList.add('active');
+}
+
+/* ===== بررسی وضعیت حافظه در بدو ورود ===== */
+window.addEventListener('DOMContentLoaded', () => {
+  const savedData = localStorage.getItem('water_occupants');
+  if (savedData) {
+    showSavedSummary();
+    changeScreen(4);
+  } else {
+    changeScreen(1);
+  }
+});
+
+/* ===== نمایش خلاصه اطلاعات ذخیره شده در بالای صفحه آخر ===== */
+function showSavedSummary() {
+  const saved = localStorage.getItem('water_occupants');
+  const summaryDiv = document.getElementById('saved-summary');
+  if (saved) {
+    try {
+      const savedObj = JSON.parse(saved);
+      let text = "📋 اطلاعات ذخیره شده واحدها:\n";
+      savedObj.occupants.forEach((count, index) => {
+        text += `واحد ${index + 1}: ${count} نفر\n`;
+      });
+      summaryDiv.textContent = text.trim();
+      summaryDiv.style.display = 'block';
+    } catch(e) {
+      summaryDiv.style.display = 'none';
+    }
+  }
+}
+
+/* ===== محدودیت طول ورودی تعداد واحد ===== */
 const unitCountInput = document.getElementById('unit-count');
 const unitMsg = document.getElementById('unit-msg');
 
 unitCountInput.addEventListener('input', function(e){
-  // حذف هر کاراکتر غیر عددی
   this.value = this.value.replace(/[^\d]/g,'');
-  // حداکثر دو رقم
-  if(this.value.length > 2) this.value = this.value.slice(0,2);
-  // همچنین حداکثر 20 و حداقل 2 را در نمایش رعایت می‌کنیم
+  // افزایش محدودیت کاراکتر به 3 (برای پشتیبانی از اعداد 3 رقمی مثل 100)
+  if(this.value.length > 3) this.value = this.value.slice(0,3);
   const v = parseInt(this.value||'0',10);
-  if(v>20){ unitMsg.innerText = "حداکثر 20 واحد مجاز است"; this.value = "20"; setTimeout(()=>unitMsg.innerText='',1500) }
+  // تغییر سقف به 100
+  if(v>100){ unitMsg.innerText = "حداکثر 100 واحد مجاز است"; this.value = "100"; setTimeout(()=>unitMsg.innerText='',1500) }
   if(v>0 && v<2){ unitMsg.innerText = "حداقل 2 واحد"; setTimeout(()=>unitMsg.innerText='',1500) }
 });
 
-/* ===== ساخت فیلدها با شرط‌های if / else if (از 2 تا 20) ===== */
+/* ===== دکمه مرحله اول: بررسی تعداد و هدایت به مرحله دوم ===== */
 const occupantsDiv = document.getElementById('occupants');
-document.getElementById('make-btn').addEventListener('click', generateFields);
-
-function generateFields(){
+document.getElementById('make-btn').addEventListener('click', () => {
   const count = parseInt(unitCountInput.value || '0', 10);
-  occupantsDiv.innerHTML = '';
-  if(isNaN(count) || count < 2 || count > 20){
-    unitMsg.innerText = 'تعداد واحد را بین 2 تا 20 وارد کنید';
+  // بررسی بازه بین 2 تا 100
+  if(isNaN(count) || count < 2 || count > 100){
+    unitMsg.innerText = 'تعداد واحد را بین 2 تا 100 وارد کنید';
     setTimeout(()=> unitMsg.innerText = '', 1600);
     return;
   }
+  
+  generateFields(count);
+  changeScreen(2);
+});
 
-  // ❗ کاربر خواسته که از if/else if برای هر تعداد استفاده شود:
+/* ===== ساخت فیلدها با استفاده از حلقه (کد بسیار تمیزتر و نامحدود) ===== */
+function generateFields(count){
+  occupantsDiv.innerHTML = '';
   let tpl = '';
-  if(count === 2){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-    `;
-  } else if(count === 3){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u3" placeholder="واحد 3 - نفرات" min="0">
-    `;
-  } else if(count === 4){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u3" placeholder="واحد 3 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u4" placeholder="واحد 4 - نفرات" min="0">
-    `;
-  } else if(count === 5){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u3" placeholder="واحد 3 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u4" placeholder="واحد 4 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u5" placeholder="واحد 5 - نفرات" min="0">
-    `;
-  } else if(count === 6){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u3" placeholder="واحد 3 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u4" placeholder="واحد 4 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u5" placeholder="واحد 5 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u6" placeholder="واحد 6 - نفرات" min="0">
-    `;
-  } else if(count === 7){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u3" placeholder="واحد 3 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u4" placeholder="واحد 4 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u5" placeholder="واحد 5 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u6" placeholder="واحد 6 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u7" placeholder="واحد 7 - نفرات" min="0">
-    `;
-  } else if(count === 8){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u3" placeholder="واحد 3 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u4" placeholder="واحد 4 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u5" placeholder="واحد 5 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u6" placeholder="واحد 6 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u7" placeholder="واحد 7 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u8" placeholder="واحد 8 - نفرات" min="0">
-    `;
-  } else if(count === 9){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u3" placeholder="واحد 3 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u4" placeholder="واحد 4 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u5" placeholder="واحد 5 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u6" placeholder="واحد 6 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u7" placeholder="واحد 7 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u8" placeholder="واحد 8 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u9" placeholder="واحد 9 - نفرات" min="0">
-    `;
-  } else if(count === 10){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u3" placeholder="واحد 3 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u4" placeholder="واحد 4 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u5" placeholder="واحد 5 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u6" placeholder="واحد 6 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u7" placeholder="واحد 7 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u8" placeholder="واحد 8 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u9" placeholder="واحد 9 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u10" placeholder="واحد 10 - نفرات" min="0">
-    `;
-  } else if(count === 11){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u3" placeholder="واحد 3 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u4" placeholder="واحد 4 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u5" placeholder="واحد 5 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u6" placeholder="واحد 6 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u7" placeholder="واحد 7 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u8" placeholder="واحد 8 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u9" placeholder="واحد 9 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u10" placeholder="واحد 10 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u11" placeholder="واحد 11 - نفرات" min="0">
-    `;
-  } else if(count === 12){
-    tpl = `
-      <input class="unit-field" type="number" id="u1" placeholder="واحد 1 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u2" placeholder="واحد 2 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u3" placeholder="واحد 3 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u4" placeholder="واحد 4 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u5" placeholder="واحد 5 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u6" placeholder="واحد 6 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u7" placeholder="واحد 7 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u8" placeholder="واحد 8 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u9" placeholder="واحد 9 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u10" placeholder="واحد 10 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u11" placeholder="واحد 11 - نفرات" min="0">
-      <input class="unit-field" type="number" id="u12" placeholder="واحد 12 - نفرات" min="0">
-    `;
-  } else if(count === 13){
-    tpl = '';
-    for(let t=1;t<=13;t++) tpl += `<input class="unit-field" type="number" id="u${t}" placeholder="واحد ${t} - نفرات" min="0">`;
-  } else if(count === 14){
-    tpl = '';
-    for(let t=1;t<=14;t++) tpl += `<input class="unit-field" type="number" id="u${t}" placeholder="واحد ${t} - نفرات" min="0">`;
-  } else if(count === 15){
-    tpl = '';
-    for(let t=1;t<=15;t++) tpl += `<input class="unit-field" type="number" id="u${t}" placeholder="واحد ${t} - نفرات" min="0">`;
-  } else if(count === 16){
-    tpl = '';
-    for(let t=1;t<=16;t++) tpl += `<input class="unit-field" type="number" id="u${t}" placeholder="واحد ${t} - نفرات" min="0">`;
-  } else if(count === 17){
-    tpl = '';
-    for(let t=1;t<=17;t++) tpl += `<input class="unit-field" type="number" id="u${t}" placeholder="واحد ${t} - نفرات" min="0">`;
-  } else if(count === 18){
-    tpl = '';
-    for(let t=1;t<=18;t++) tpl += `<input class="unit-field" type="number" id="u${t}" placeholder="واحد ${t} - نفرات" min="0">`;
-  } else if(count === 19){
-    tpl = '';
-    for(let t=1;t<=19;t++) tpl += `<input class="unit-field" type="number" id="u${t}" placeholder="واحد ${t} - نفرات" min="0">`;
-  } else if(count === 20){
-    tpl = '';
-    for(let t=1;t<=20;t++) tpl += `<input class="unit-field" type="number" id="u${t}" placeholder="واحد ${t} - نفرات" min="0">`;
+  
+  // این حلقه جایگزین تمام if / else if های قبلی شد و تا 100 را می‌سازد
+  for(let t = 1; t <= count; t++) {پ
+    tpl += `<input class="unit-field" type="number" id="u${t}" placeholder="واحد ${t}" min="0">`;
   }
 
   occupantsDiv.innerHTML = tpl;
-
-  // اگر قبلاً تنظیم ذخیره‌شده وجود داشته باشه، سعی کن مقادیر رو پر کنی
-  const saved = localStorage.getItem('water_occupants');
-  if(saved){
-    try{
-      const savedObj = JSON.parse(saved);
-      if(savedObj.count === count && Array.isArray(savedObj.occupants)){
-        savedObj.occupants.forEach((v,i)=>{
-          const el = document.getElementById('u'+(i+1));
-          if(el) el.value = v;
-        });
-      }
-    }catch(e){}
-  }
 }
 
-/* ===== ذخیره در localStorage ===== */
+/* ===== دکمه مرحله دوم: ذخیره و رفتن به صفحه گیف ===== */
 document.getElementById('save-btn').addEventListener('click', function(){
   const count = parseInt(unitCountInput.value||'0',10);
-  if(isNaN(count) || count<2 || count>20){ unitMsg.innerText='ابتدا فیلدها را بسازید'; setTimeout(()=>unitMsg.innerText='',1400); return; }
+  // آپدیت شرط بررسی به 100
+  if(isNaN(count) || count<2 || count>100) return;
 
   const occupants = [];
-  for(let i=1;i<=count;i++){
+  for(let i=1; i<=count; i++){
     const v = parseFloat(document.getElementById('u'+i).value || '0');
     occupants.push(Number.isFinite(v) ? v : 0);
   }
+  
   const payload = { count: count, occupants: occupants };
   localStorage.setItem('water_unit_count', String(count));
   localStorage.setItem('water_occupants', JSON.stringify(payload));
-  unitMsg.innerText = 'ذخیره شد ✅';
-  setTimeout(()=> unitMsg.innerText = '',1300);
+  
+  const gifImg = document.getElementById('intro-gif');
+  gifImg.src = '109.gif?t=' + Date.now(); 
+  
+  changeScreen(3);
 });
 
-/* ===== بارگذاری تنظیمات ذخیره‌شده ===== */
-document.getElementById('load-btn').addEventListener('click', function(){
-  const savedCount = parseInt(localStorage.getItem('water_unit_count')||'0',10);
-  const saved = localStorage.getItem('water_occupants');
-  if(!saved || isNaN(savedCount) || savedCount<2){ unitMsg.innerText = 'تنظیمی ذخیره نشده'; setTimeout(()=>unitMsg.innerText='',1400); return; }
-  unitCountInput.value = savedCount;
-  generateFields(); // این تابع خودش سعی میکنه مقادیر رو از localStorage پر کند
-  unitMsg.innerText = 'بارگذاری شد ✅';
-  setTimeout(()=> unitMsg.innerText = '',1200);
+/* ===== دکمه مرحله سوم: رد کردن صفحه نمایشی و ورود به صفحه اصلی ===== */
+document.getElementById('next-btn').addEventListener('click', () => {
+  showSavedSummary();
+  changeScreen(4);
 });
 
-/* ===== محاسبه (محاسبات همان منطق اصلی) ===== */
+/* ===== دکمه مرحله چهارم: محاسبه نهایی بر اساس مقادیر ذخیره شده ===== */
 document.getElementById('calc-btn').addEventListener('click', function(){
   const bill = parseFloat(document.getElementById('bill').value || '0');
-  const count = parseInt(unitCountInput.value||'0',10);
   if(isNaN(bill) || bill<=0){ alert('مبلغ قبض را وارد کنید'); return; }
-  if(isNaN(count) || count<2 || count>20){ alert('تعداد واحدها معتبر نیست'); return; }
 
-  // برداشت ضرایب از فیلدها
-  const weights = [];
-  for(let i=1;i<=count;i++){
-    const v = parseFloat(document.getElementById('u'+i).value || '0');
-    weights.push(Number.isFinite(v) ? v : 0);
-  }
+  // دریافت اطلاعات مستقیما از حافظه
+  const saved = localStorage.getItem('water_occupants');
+  if(!saved) { alert('خطا: تنظیمات یافت نشد.'); return; }
+  
+  const savedObj = JSON.parse(saved);
+  const weights = savedObj.occupants;
 
   // مجموع ضرایب
   const L = weights.reduce((s,x)=>s + (Number(x)||0), 0);
@@ -409,16 +364,23 @@ document.getElementById('calc-btn').addEventListener('click', function(){
   const n = bill / L;
   const shares = weights.map(w => n * w);
 
-  // نمایش (بدون تغییر منطق، فقط قالب نمایش)
+  // نمایش خروجی محاسبات
   let out = '';
   shares.forEach((s,i)=>{
-    out += `واحد ${i+1}: ${Math.round(s)}\n`; // نمایشی گرد شده (مثل نسخه قبلی) — می‌تونی بگی غیر گرد شود
+    out += `واحد ${i+1}: ${Math.round(s)}\n`; 
   });
   out += `\nجمع نمایش داده‌ها برابر با: ${shares.reduce((a,b)=>a+b,0).toFixed(2)} (تطابق با مبلغ ورودی ممکن است به علت گرد کردن نمایش متفاوت باشد)`;
 
   const resDiv = document.getElementById('result');
   resDiv.style.display = 'block';
   resDiv.textContent = out;
+});
+
+/* ===== دکمه پاکسازی حافظه و رفرش ===== */
+document.getElementById('clear-btn').addEventListener('click', () => {
+  localStorage.removeItem('water_unit_count');
+  localStorage.removeItem('water_occupants');
+  location.reload(); // رفرش صفحه جهت بازگشت به تنظیمات اولیه
 });
 </script>
 
